@@ -108,7 +108,7 @@ export function Support({ path }: { path: string }) {
         <div className="wrap section">
           <h1>FAQs</h1>
         </div>
-        <Faq title="Shopping help" items={questions} />
+        <Faq title="Shopping help" items={questions} animated />
       </>
     )
   const key = path.slice(1)

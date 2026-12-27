@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowUpRight, ArrowRight, Sun, Moon } from 'lucide-react'
 import {
   essentials,
@@ -31,6 +32,11 @@ function Hero({ campaign = false }) {
     if (!campaign) return
     const marker = sentinel.current!
     const update = () => setSticky(marker.getBoundingClientRect().bottom < 0)
+    if (window.IntersectionObserver) {
+      const observer = new IntersectionObserver(update)
+      observer.observe(marker)
+      return () => observer.disconnect()
+    }
     update()
     window.addEventListener('scroll', update, { passive: true })
     return () => window.removeEventListener('scroll', update)
@@ -60,12 +66,14 @@ function Hero({ campaign = false }) {
               <KitButton />
               <strong>{price(kit.price)}</strong>
             </div>
-            {sticky && (
-              <div className="sticky">
-                <strong>{price(kit.price)}</strong>
-                <KitButton />
-              </div>
-            )}
+            {sticky &&
+              createPortal(
+                <div className="sticky">
+                  <strong>{price(kit.price)}</strong>
+                  <KitButton />
+                </div>,
+                document.getElementById('fixed-ui')!,
+              )}
           </>
         ) : (
           <>
@@ -163,7 +171,7 @@ export function Home() {
           </a>
         </div>
       </section>
-      <Faq items={questions} title="Shopping FAQs" />
+      <Faq items={questions} title="Shopping FAQs" animated />
       <Signup />
     </>
   )

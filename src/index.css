@@ -1,6 +1,8 @@
 @import '@fontsource-variable/archivo/standard.css';
 @import '@fontsource-variable/inter';
 :root {
+  --nav-height: clamp(76px, 6.8vw, 118px);
+  scroll-padding-top: var(--nav-height);
   font-family: 'Inter Variable', Arial, sans-serif;
   --brand: #1267f5;
   --deep: #073996;
@@ -234,24 +236,32 @@ h3 a:hover,
   text-decoration: none;
 }
 header {
-  position: relative;
+  position: sticky;
+  top: 0;
+  background: white;
   z-index: 3;
   border-bottom: 1px solid var(--line);
 }
 .header {
-  height: clamp(76px, 6.8vw, 118px);
+  height: var(--nav-height);
   color: var(--navy);
 }
 header.over {
-  position: absolute;
-  width: 100%;
+  margin-bottom: calc(-1 * var(--nav-height));
   border: 0;
+  transition: background-color 0.2s ease;
+}
+header.over[data-scrolled='false'] {
+  background-color: transparent;
+}
+header.over .logo {
+  transition: filter 0.2s ease;
 }
 .logo {
   display: block;
   width: clamp(142px, 12.2vw, 210px);
 }
-.over .logo,
+header.over[data-scrolled='false'] .logo,
 footer .logo {
   filter: brightness(0) invert(1);
 }
@@ -349,7 +359,7 @@ footer a:hover {
 .hero .actions {
   gap: 1vw;
 }
-.hero .btn {
+:is(.hero, .sticky) .btn {
   font-size: clamp(13px, 1.06vw, 22px);
   padding-inline: 1.75vw;
   min-height: clamp(46px, 3.75vw, 78px);
@@ -662,7 +672,7 @@ footer a:not(.logo) {
 .gallery,
 .review {
   position: sticky;
-  top: 24px;
+  top: calc(var(--nav-height) + 24px);
 }
 .gallery .primary {
   height: auto;
@@ -848,7 +858,7 @@ dialog::backdrop {
   width: 100%;
   margin: 22px 0 0;
 }
-.review > a,
+.review > a:not(.btn),
 .review > small {
   display: block;
   text-align: center;
@@ -948,7 +958,7 @@ fieldset label:has(:checked) {
     max-width: 34vw;
     font-size: clamp(14px, 1.55vw, 16px);
   }
-  .hero .btn {
+  :is(.hero, .sticky) .btn {
     padding-inline: 1.35vw;
     min-height: 42px;
   }
@@ -991,6 +1001,7 @@ fieldset label:has(:checked) {
   :root {
     --gutter: 5vw;
     --space: 40px;
+    --nav-height: 68px;
   }
   h1 {
     font-size: clamp(30px, 7.8vw, 46px);
@@ -1000,9 +1011,6 @@ fieldset label:has(:checked) {
   }
   h3 {
     font-size: 19px;
-  }
-  .header {
-    height: 68px;
   }
   header nav {
     display: none;
@@ -1070,15 +1078,16 @@ fieldset label:has(:checked) {
     justify-content: center;
     gap: 9px;
   }
-  .hero .btn {
+  :is(.hero, .sticky) .btn {
     font-size: clamp(12px, 3.15vw, 17px);
     padding-inline: 4vw;
     min-height: clamp(44px, 10vw, 54px);
   }
-  .hero strong {
+  :is(.hero, .sticky) strong {
     font-size: 20px;
   }
   .sticky {
+    color: white;
     position: fixed;
     bottom: 0;
     left: 0;
@@ -1251,7 +1260,7 @@ fieldset label:has(:checked) {
     line-height: 1.35;
     margin-bottom: 14px;
   }
-  .hero .btn {
+  :is(.hero, .sticky) .btn {
     padding-inline: 3vw;
   }
   .mobile + .logo {
@@ -1309,5 +1318,41 @@ fieldset label:has(:checked) {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* Keep the old viewport opaque underneath until the next one covers it. */
+::view-transition-group(root) {
+  animation: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: page-out 620ms ease-in-out both;
+}
+::view-transition-new(root) {
+  animation-name: page-in;
+}
+@keyframes page-out {
+  0% {
+    filter: blur(0);
+  }
+  40%,
+  100% {
+    filter: blur(8px);
+  }
+}
+@keyframes page-in {
+  0%,
+  18% {
+    opacity: 0;
+    filter: blur(8px);
+  }
+  58% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
   }
 }

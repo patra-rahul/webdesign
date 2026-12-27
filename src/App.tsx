@@ -1,9 +1,12 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { flushSync } from 'react-dom'
+import { gsap } from 'gsap'
 import { categories, kit, products, url, type Item } from './catalog'
 import { CartPage, CartView, Checkout, Confirmation, Detail } from './Commerce'
 import { Header, Drawer, Footer, MobileMenu, SearchPanel } from './Navigation'
 import { Home, Campaign, Collection, Routine, About } from './Pages'
 import { Support } from './Support'
+import { scrollToTop, useSmoothScroll } from './useSmoothScroll'
 import {
   StoreContext,
   loadCart,
@@ -38,19 +41,34 @@ function Page({ path, receipt }: { path: string; receipt?: Receipt }) {
   return <Support path={path} />
 }
 const currentPath = () => location.pathname.replace(/\/+$/, '') || '/'
+const orderPages = new Set(['/cart', '/checkout', '/confirmation'])
+
 export default function App() {
   const [path, setPath] = useState(currentPath)
+  useSmoothScroll(path)
   const [cart, setCart] = useState(loadCart)
   const [overlay, open] = useState<Overlay>(null)
   const [receipt, setReceipt] = useState<Receipt>()
+  const blurLayer = useRef<HTMLDivElement>(null)
+  const transition = useRef<(() => void) | null>(null)
   const compact = ['/campaign', '/checkout', '/confirmation'].includes(path)
+
+  function cancelTransition() {
+    transition.current?.()
+    transition.current = null
+  }
+
   useEffect(() => {
     const back = () => {
+      cancelTransition()
       setPath(currentPath())
       open(null)
     }
     window.addEventListener('popstate', back)
-    return () => window.removeEventListener('popstate', back)
+    return () => {
+      window.removeEventListener('popstate', back)
+      cancelTransition()
+    }
   }, [])
   useEffect(() => {
     try {
@@ -70,7 +88,7 @@ export default function App() {
     if (path !== to) history.pushState({}, '', to)
     setPath(to)
     open(null)
-    window.scrollTo(0, 0)
+    scrollToTop()
     document.getElementById('main')?.focus({ preventScroll: true })
   }
   function follow(event: MouseEvent) {
@@ -88,7 +106,61 @@ export default function App() {
     )
       return
     event.preventDefault()
-    navigate(link.pathname)
+    const to = link.pathname
+    if (
+      path === to ||
+      overlay === 'cart' ||
+      orderPages.has(path) ||
+      orderPages.has(to) ||
+      !window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
+    ) {
+      navigate(to)
+      return
+    }
+
+    // Capture the outgoing viewport before resetting scroll. Commit the new
+    // route and its layout effects before the browser captures the next one.
+    const swap = () => flushSync(() => navigate(to))
+    if (document.startViewTransition) {
+      const view = document.startViewTransition(() => {
+        if (transition.current === cancel) swap()
+      })
+      const cancel = () => view.skipTransition()
+      transition.current = cancel
+      void view.finished.then(() => {
+        if (transition.current === cancel) transition.current = null
+      })
+      return
+    }
+
+    // Without snapshots, cover the route swap completely at peak blur.
+    open(null)
+    const layer = blurLayer.current!
+    const timeline = gsap
+      .timeline({
+        onComplete: () => {
+          transition.current = null
+        },
+      })
+      .fromTo(
+        layer,
+        { backdropFilter: 'blur(0px)', backgroundColor: 'rgba(255,255,255,0)' },
+        {
+          backdropFilter: 'blur(8px)',
+          backgroundColor: 'white',
+          duration: 0.2,
+          ease: 'sine.inOut',
+        },
+      )
+      .call(swap)
+      .to(layer, {
+        backdropFilter: 'blur(0px)',
+        backgroundColor: 'rgba(255,255,255,0)',
+        duration: 0.42,
+        ease: 'sine.inOut',
+        clearProps: 'backdropFilter,backgroundColor',
+      })
+    transition.current = () => timeline.revert()
   }
   function change(p: Item, count: number) {
     if (p.soldOut) return
@@ -111,18 +183,38 @@ export default function App() {
   }
   return (
     <StoreContext.Provider value={{ cart, change, add, open, finish }}>
-      <div className={path === '/campaign' ? 'ad' : ''} onClick={follow}>
-        <Header
-          key={path}
-          compact={compact}
-          over={path === '/' || path === '/campaign'}
+      <div
+        className={path === '/campaign' ? 'ad' : ''}
+        onClickCapture={cancelTransition}
+        onClick={follow}
+      >
+        <div id="smooth-wrapper">
+          <div id="smooth-content">
+            <Header
+              key={path}
+              compact={compact}
+              over={path === '/' || path === '/campaign'}
+            />
+            <main id="main" tabIndex={-1}>
+              <Page key={path} path={path} receipt={receipt} />
+            </main>
+            <Footer compact={compact} />
+          </div>
+        </div>
+        <div id="fixed-ui" />
+        <div
+          ref={blurLayer}
+          aria-hidden="true"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 6,
+            pointerEvents: 'none',
+          }}
         />
-        <main id="main" tabIndex={-1}>
-          <Page key={path} path={path} receipt={receipt} />
-        </main>
-        <Footer compact={compact} />
         {overlay && (
           <Drawer
+            animateMenu={overlay === 'menu'}
             title={
               { cart: 'Your cart', menu: 'Menu', search: 'Search' }[overlay]
             }

@@ -1,4 +1,11 @@
-import { useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react'
+import { gsap } from 'gsap'
 import {
   ArrowRight,
   Plus,
@@ -36,25 +43,93 @@ export function ButtonLink({
   )
 }
 
+function FaqItem({
+  item: [question, answer],
+  animated,
+}: {
+  item: Question
+  animated: boolean
+}) {
+  const motion = useRef<gsap.core.Timeline | null>(null)
+  useEffect(
+    () => () => {
+      motion.current?.kill()
+    },
+    [],
+  )
+
+  function toggle(event: MouseEvent<HTMLElement>) {
+    const details = event.currentTarget.closest('details')!
+    const active = motion.current
+    if (
+      !active &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+
+    event.preventDefault()
+    const content = details.querySelector('p')!
+    function finish(open: boolean) {
+      details.open = open
+      gsap.set(details, { clearProps: 'paddingBottom' })
+      gsap.set(content, { clearProps: 'height,overflow,opacity' })
+      motion.current = null
+    }
+
+    if (active) {
+      // A second click before the first frame has no distance to reverse.
+      const opening = active.reversed()
+      if (active.progress() === (opening ? 1 : 0)) {
+        active.kill()
+        finish(opening)
+      } else {
+        active.reversed(!opening)
+      }
+      return
+    }
+
+    // Keep the answer rendered until the closing animation finishes.
+    const expanding = !details.open
+    details.open = true
+    gsap.set(content, { overflow: 'hidden' })
+    const timeline = gsap.timeline({
+      defaults: { duration: 0.35, ease: 'power2.inOut' },
+      onComplete: () => finish(true),
+      onReverseComplete: () => finish(false),
+    })
+    motion.current = timeline
+    timeline
+      .from(details, { paddingBottom: 0 }, 0)
+      .from(content, { height: 0, opacity: 0 }, 0)
+    if (!expanding) timeline.progress(1, true).reverse()
+  }
+
+  return (
+    <details>
+      <summary onClick={animated ? toggle : undefined}>
+        {question}
+        <Plus />
+      </summary>
+      <p>{answer}</p>
+    </details>
+  )
+}
+
 export function Faq({
   items,
   title = 'FAQs',
+  animated = false,
 }: {
   items: Question[]
   title?: string
+  animated?: boolean
 }) {
   return (
     <section className="wrap section faq">
       <h2>{title}</h2>
       <div>
-        {items.map(([q, a]) => (
-          <details key={q}>
-            <summary>
-              {q}
-              <Plus />
-            </summary>
-            <p>{a}</p>
-          </details>
+        {items.map((item) => (
+          <FaqItem key={item[0]} item={item} animated={animated} />
         ))}
       </div>
     </section>

@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { gsap } from 'gsap'
 import {
   ChevronDown,
   Menu,
@@ -45,8 +52,15 @@ function Logo() {
 export function Header({ compact, over }: { compact: boolean; over: boolean }) {
   const { open, cart } = useStore()
   const [expanded, setExpanded] = useState(false)
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 0)
   const menu = useRef<HTMLDivElement>(null)
   const count = summarize(cart).count
+  useLayoutEffect(() => {
+    if (!over) return
+    const update = () => setScrolled(window.scrollY > 0)
+    window.addEventListener('scroll', update, { passive: true })
+    return () => window.removeEventListener('scroll', update)
+  }, [over])
   useEffect(() => {
     function closeOutside(e: Event) {
       if (!menu.current?.contains(e.target as Node)) setExpanded(false)
@@ -66,7 +80,7 @@ export function Header({ compact, over }: { compact: boolean; over: boolean }) {
           Free shipping on orders $50+
         </a>
       )}
-      <header className={over ? 'over' : ''}>
+      <header className={over ? 'over' : ''} data-scrolled={scrolled}>
         <div className="wrap header">
           {!compact && (
             <button
@@ -128,32 +142,63 @@ export function Header({ compact, over }: { compact: boolean; over: boolean }) {
   )
 }
 export function Drawer({
+  animateMenu,
   title,
   children,
 }: {
+  animateMenu: boolean
   title: string
   children: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
+  const slide = useRef<gsap.core.Tween | null>(null)
   const { open } = useStore()
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current!
     el.showModal()
-    return () => el.close()
-  }, [])
+    if (
+      animateMenu &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      slide.current = gsap.fromTo(
+        el,
+        { xPercent: 100 },
+        {
+          xPercent: 0,
+          duration: 0.35,
+          ease: 'power2.inOut',
+          onReverseComplete: () => open(null),
+        },
+      )
+    }
+    return () => {
+      slide.current?.revert()
+      slide.current = null
+      el.close()
+    }
+  }, [animateMenu, open])
+
+  function closeDrawer() {
+    const tween = slide.current
+    if (!tween || tween.progress() === 0) open(null)
+    else if (!tween.reversed()) tween.reverse()
+  }
   return (
     <dialog
       ref={ref}
       aria-label={title}
-      onCancel={() => open(null)}
+      onCancel={(e) => {
+        e.preventDefault()
+        closeDrawer()
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) open(null)
+        if (e.target === ref.current) closeDrawer()
       }}
     >
       <div className="drawer">
         <div className="row">
           <h2>{title}</h2>
-          <button onClick={() => open(null)} aria-label="Close">
+          <button onClick={closeDrawer} aria-label="Close">
             <X />
           </button>
         </div>
