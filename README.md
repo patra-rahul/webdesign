@@ -1,5 +1,9 @@
 # Octane — Ecommerce Web Design Project
 
+**[Visit the live demo](https://octane-webdesign.vercel.app)**
+
+[![Octane homepage showing the Starter Kit with face wash, face cream and SPF 50 sunscreen](docs/homepage.png)](https://octane-webdesign.vercel.app)
+
 Octane is a **frontend-only web design project** for a fictional men’s skincare brand. The goal was to turn the [Octane Figma design](https://www.figma.com/design/tL5pctB49TrQMj055Tbf0c/Octane?node-id=0-1) into a responsive, interactive ecommerce website using React and TypeScript.
 
 **Octane is not a real store.** The products and prices are examples. Checkout runs entirely in the browser, with no ecommerce backend, payment processing or order fulfillment.
