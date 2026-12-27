@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { catalog, categories, kit, photo, price, url } from './catalog'
 import { useStore, summarize } from './store'
+import { FooterWater } from './FooterWater'
 const shopLinks = [
   ['Shop All', '/shop'],
   ...categories.map((c) => [c, '/shop/' + c.toLowerCase()]),
@@ -250,6 +251,7 @@ export function SearchPanel() {
 export function Footer({ compact }: { compact: boolean }) {
   return (
     <footer>
+      <FooterWater />
       <div className="wrap">
         <div className="footer-links">
           <div>
